@@ -1,0 +1,155 @@
+-- Load Rayfield UI
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- Create Window
+local Window = Rayfield:CreateWindow({
+    Name = "Robot Claw Auto",
+    LoadingTitle = "Loading UI",
+    LoadingSubtitle = "by Grok",
+    ConfigurationSaving = { Enabled = false }
+})
+
+-- Create Tab
+local Tab = Window:CreateTab("Automation")
+
+-- Remote Path
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remote = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Framework"):WaitForChild("Network"):WaitForChild("Remote")
+local RemoteEvent = Remote:WaitForChild("RemoteEvent")
+
+-- Loop References
+local loops = { finish = nil, skip = nil, start = nil }
+
+-- Safe Fire Function
+local function safeFire(args)
+    pcall(function()
+        RemoteEvent:FireServer(unpack(args))
+    end)
+end
+
+-- Toggle State & Interval Tracker
+_G.toggles = _G.toggles or { finish = false, skip = false, start = false }
+_G.intervals = _G.intervals or { finish = 2, skip = 3, start = 1 }
+
+-- Define Loop Functions
+local function finishLoop()
+    while task.wait(_G.intervals.finish) do
+        if not _G.toggles.finish then break end
+        RemoteEvent:FireServer("FinishMinigame")
+    end
+end
+
+local function skipLoop()
+    while task.wait(_G.intervals.skip) do
+        if not _G.toggles.skip then break end
+        safeFire({"SkipMinigameCooldown", "Robot Claw"})
+    end
+end
+
+local function startLoop()
+    while task.wait(_G.intervals.start) do
+        if not _G.toggles.start then break end
+        safeFire({"StartMinigame", "Robot Claw", "Insane"})
+    end
+end
+
+-- === TOGGLE 1: Spam Finish Minigame ===
+Tab:CreateToggle({
+    Name = "Spam Finish Minigame",
+    CurrentValue = false,
+    Callback = function(state)
+        _G.toggles.finish = state
+        if state then
+            loops.finish = task.spawn(finishLoop)
+        else
+            if loops.finish then task.cancel(loops.finish); loops.finish = nil end
+        end
+    end
+})
+
+-- Slider for Finish Interval
+Tab:CreateSlider({
+    Name = "Finish Interval (seconds)",
+    Range = {0.1, 3},
+    Increment = 0.1,
+    Suffix = "s",
+    CurrentValue = _G.intervals.finish,
+    Flag = "FinishInterval",
+    Callback = function(value)
+        _G.intervals.finish = value
+        -- Restart loop if active
+        if _G.toggles.finish and loops.finish then
+            task.cancel(loops.finish)
+            loops.finish = task.spawn(finishLoop)
+        end
+    end
+})
+
+-- === TOGGLE 2: Auto Skip Cooldown ===
+Tab:CreateToggle({
+    Name = "Auto Skip Cooldown",
+    CurrentValue = false,
+    Callback = function(state)
+        _G.toggles.skip = state
+        if state then
+            loops.skip = task.spawn(skipLoop)
+        else
+            if loops.skip then task.cancel(loops.skip); loops.skip = nil end
+        end
+    end
+})
+
+-- Slider for Skip Interval
+Tab:CreateSlider({
+    Name = "Skip Interval (seconds)",
+    Range = {0.1, 3},
+    Increment = 0.1,
+    Suffix = "s",
+    CurrentValue = _G.intervals.skip,
+    Flag = "SkipInterval",
+    Callback = function(value)
+        _G.intervals.skip = value
+        if _G.toggles.skip and loops.skip then
+            task.cancel(loops.skip)
+            loops.skip = task.spawn(skipLoop)
+        end
+    end
+})
+
+-- === TOGGLE 3: Auto Start Game (Insane) ===
+Tab:CreateToggle({
+    Name = "Auto Start Robot Claw (Insane)",
+    CurrentValue = false,
+    Callback = function(state)
+        _G.toggles.start = state
+        if state then
+            loops.start = task.spawn(startLoop)
+        else
+            if loops.start then task.cancel(loops.start); loops.start = nil end
+        end
+    end
+})
+
+-- Slider for Start Interval
+Tab:CreateSlider({
+    Name = "Start Interval (seconds)",
+    Range = {0.1, 3},
+    Increment = 0.1,
+    Suffix = "s",
+    CurrentValue = _G.intervals.start,
+    Flag = "StartInterval",
+    Callback = function(value)
+        _G.intervals.start = value
+        if _G.toggles.start and loops.start then
+            task.cancel(loops.start)
+            loops.start = task.spawn(startLoop)
+        end
+    end
+})
+
+-- Notification
+Rayfield:Notify({
+    Title = "Robot Claw Auto Ready",
+    Content = "Insane mode | Adjustable intervals: 0.1s to 3s\nUse responsibly!",
+    Duration = 6
+})
